@@ -148,6 +148,25 @@ tr.excl .srcname{color:var(--muted);font-weight:550}
 .stats.six{grid-template-columns:repeat(6,1fr)}
 @media(max-width:820px){.stats.six{grid-template-columns:repeat(2,1fr)}}
 .repnum.g{color:var(--hi)} .repnum.r{color:var(--lo)} .repnum.m{color:var(--med)} .repnum.n{color:var(--ink)}
+
+  /* Mapping layout fixes: explicit column widths, no row overlap or clipped names. */
+  #page-map .tablewrap{overflow-x:auto;overflow-y:auto;max-height:640px}
+  #page-map .tablewrap table{min-width:1120px;table-layout:fixed}
+  #page-map th:nth-child(1){width:78px} #page-map th:nth-child(2){width:195px}
+  #page-map th:nth-child(3){width:65px} #page-map th:nth-child(4){width:275px}
+  #page-map th:nth-child(5){width:165px} #page-map th:nth-child(6){width:110px}
+  #page-map th:nth-child(7){width:130px} #page-map th:nth-child(8){width:115px}
+  #page-map td{overflow-wrap:anywhere;vertical-align:middle;padding:12px 9px}
+  #page-map .combo input{min-width:0;flex:1;width:100%}
+  #page-map .combo{min-width:0;align-items:center}
+  #page-map td:first-child{white-space:nowrap}
+  #page-map td:first-child .bulk-select{margin-left:9px}
+  #page-map .srcname{line-height:1.4}
+  #page-map .note{line-height:1.45}
+  #page-map .tablewrap th{z-index:2}
+  .mapper-pager{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 12px;font-size:12px;color:var(--muted)}
+  .mapper-pager button:disabled{opacity:.4}
+  @media(max-width:720px){#page-map .tablewrap table{min-width:1100px}.mapper-pager{justify-content:center}}
 </style>
 </head>
 <body>
@@ -206,7 +225,7 @@ tr.excl .srcname{color:var(--muted);font-weight:550}
         <b style="font-size:13px">Roster Master List</b>
 <button class="btn sm primary" type="button" onclick="showRosterEditor()">+ Add agent</button>
         <span class="cnt" id="rosterTableCount">0</span>
-        <div class="search" style="flex:1;min-width:160px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="rosterSearch" placeholder="Search agent, org or team leader..." oninput="renderRosterTable()"></div>
+        <div class="search" style="flex:1;min-width:160px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="rosterSearch" placeholder="Search agent, org or team leader..." oninput="if(virtual.roster)virtual.roster.page=0;renderRosterTable()"></div>
         <button class="btn sm" id="rosterFlagBtn" type="button" title="Show only agents imported with more than one Team Leader" onclick="toggleRosterFlagFilter()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></svg> Flagged <span class="badge flag" id="rosterFlagCount" style="padding:1px 7px">0</span></button>
         <button class="btn sm" onclick="cleanRoster()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg> Clean duplicates</button>
         <button class="btn sm" onclick="exportRosterTable()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V3M7 10l5 5 5-5M5 21h14"/></svg> Export</button>
@@ -258,7 +277,7 @@ tr.excl .srcname{color:var(--muted);font-weight:550}
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line);background:#fafbfc">
         <b style="font-size:13px">Processed Items</b>
         <span class="cnt" id="sourceTableCount">0</span>
-        <div class="search" style="flex:1;min-width:160px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="sourceSearch" placeholder="Search name..." oninput="renderSourceTable()"></div>
+        <div class="search" style="flex:1;min-width:160px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="sourceSearch" placeholder="Search name..." oninput="if(virtual.source)virtual.source.page=0;renderSourceTable()"></div>
         <button class="btn sm" onclick="exportSourceTable()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V3M7 10l5 5 5-5M5 21h14"/></svg> Export</button>
         <button class="btn sm" style="color:var(--lo);border-color:#f0cfcf" onclick="clearSourceTable()">Clear all</button>
       </div>
@@ -346,8 +365,8 @@ tr.excl .srcname{color:var(--muted);font-weight:550}
       <div class="stat"><div class="v" id="stItems">0</div><div class="k">Items to count</div></div>
     </div>
     <div class="toolbar">
-      <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="searchBox" placeholder="Search agent..." oninput="renderTable()"></div>
-      <select id="orgFilter" class="mini" onchange="renderTable()" title="Filter by organization"><option value="">All organizations</option></select>
+      <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="searchBox" placeholder="Search agent..." oninput="if(virtual.map)virtual.map.page=0;renderTable()"></div>
+      <select id="orgFilter" class="mini" onchange="if(virtual.map)virtual.map.page=0;renderTable()" title="Filter by organization"><option value="">All organizations</option></select>
       <div class="seg" id="filterSeg">
         <button class="on" data-f="all" onclick="setFilter('all')">All</button>
         <button data-f="hi" onclick="setFilter('hi')">Matched</button>
@@ -370,7 +389,7 @@ tr.excl .srcname{color:var(--muted);font-weight:550}
     <div class="tablewrap">
       <table>
         <thead><tr>
-          <th style="width:34px"><input type="checkbox" class="chk" id="verifyAll" onchange="toggleVerifyAll(this.checked)" title="Verify all visible"></th>
+          <th style="width:76px"><input type="checkbox" class="chk" id="verifyAll" onchange="toggleVerifyAll(this.checked)" title="Verify all visible"></th>
           <th>Source Agent</th><th style="width:60px">Items</th><th>Mapped Roster Name</th>
           <th style="width:140px">Organization</th><th style="width:100px">Sub-Function</th><th style="width:120px">Team Leader</th><th style="width:120px">Confidence</th>
         </tr></thead>
@@ -398,7 +417,7 @@ tr.excl .srcname{color:var(--muted);font-weight:550}
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line);background:#fafbfc">
         <b style="font-size:13px">Saved Mapping Table</b>
         <span class="cnt" id="savedTableCount">0</span>
-        <div class="search" style="flex:1;min-width:160px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="savedSearch" placeholder="Search source or roster name..." oninput="renderSavedTable()"></div>
+        <div class="search" style="flex:1;min-width:160px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="savedSearch" placeholder="Search source or roster name..." oninput="if(virtual.saved)virtual.saved.page=0;renderSavedTable()"></div>
         <button class="btn sm" onclick="exportSaved()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V3M7 10l5 5 5-5M5 21h14"/></svg> Export</button>
         <button class="btn sm" style="color:var(--lo);border-color:#f0cfcf" onclick="clearSaved()">Clear all</button>
       </div>
@@ -1780,7 +1799,7 @@ function go(tab){
   if(tab==='org') renderOrgTable(); if(tab==='saved') renderSavedTable();
   dbSaveDebounced();
 }
-function setFilter(f){ filter=f; document.querySelectorAll('#filterSeg button').forEach(b=>b.classList.toggle('on',b.dataset.f===f)); renderTable(); dbSaveDebounced(); }
+function setFilter(f){ if(virtual.map)virtual.map.page=0; filter=f; document.querySelectorAll('#filterSeg button').forEach(b=>b.classList.toggle('on',b.dataset.f===f)); renderTable(); dbSaveDebounced(); }
 window.addEventListener('beforeunload',()=>{ clearTimeout(dbSaveTimer); dbSave(); });
 window.addEventListener('pagehide',()=>{ clearTimeout(dbSaveTimer); dbSave(); });
 
@@ -1926,12 +1945,12 @@ computeSuggestions=function(p){const key=p.raw+'|'+settings.smart+'|'+roster.map
   const out=baseComputeSuggestions(p);if(matchCache.size>2000)matchCache.clear();matchCache.set(key,out);return out;
 };
 const baseRunMapping=runMapping;
-runMapping=function(){matchCache.clear();baseRunMapping();};
+runMapping=function(){matchCache.clear();bulkSelection.clear();if(virtual.map)virtual.map.page=0;baseRunMapping();};
 const baseRenderTable=renderTable;
 renderTable=function(){baseRenderTable();const rows=[...el('mapBody').querySelectorAll('tr')];
   rows.forEach(tr=>{const input=tr.querySelector('td:nth-child(4) input');if(!input)return;
     const match=input.getAttribute('onchange')||'',id=Number((match.match(/setValue\((\d+)/)||[])[1]);if(!Number.isInteger(id))return;
-    const pick=document.createElement('input');pick.type='checkbox';pick.className='chk bulk-select';pick.title='Select for bulk action';pick.setAttribute('aria-label','Select mapping for bulk action');tr.querySelector('td:nth-child(2)').prepend(pick);
+    const pick=document.createElement('input');pick.type='checkbox';pick.className='chk bulk-select';pick.title='Select for bulk action';pick.setAttribute('aria-label','Select mapping for bulk action');pick.checked=bulkSelection.has(id);pick.addEventListener('change',()=>{if(pick.checked)bulkSelection.add(id);else bulkSelection.delete(id);});tr.querySelector('td:first-child').appendChild(pick);
     const btn=document.createElement('button');btn.type='button';btn.className='btn sm';btn.textContent='+';btn.title='Add missing agent to roster';btn.addEventListener('click',()=>showMissing(id));input.parentNode.appendChild(btn);
   });
   if(reviewOnly)rows.forEach(tr=>{const inp=tr.querySelector('td:nth-child(4) input');if(!inp)return;
@@ -1940,16 +1959,14 @@ renderTable=function(){baseRenderTable();const rows=[...el('mapBody').querySelec
   });
 };
 function toggleReview(){reviewOnly=!reviewOnly;el('reviewBtn').classList.toggle('on',reviewOnly);renderTable();}
-function selectedMappings(){return [...el('mapBody').querySelectorAll('tr')].filter(tr=>tr.querySelector('input.bulk-select:checked')).map(tr=>{
-  const inp=tr.querySelector('td:nth-child(4) input');const id=Number(((inp&&inp.getAttribute('onchange')||'').match(/setValue\((\d+)/)||[])[1]);return Number.isInteger(id)?id:-1;
-}).filter(i=>i>=0);}
+  function selectedMappings(){return [...bulkSelection].filter(i=>Number.isInteger(i)&&i>=0&&i<mappings.length);}
 function bulkReview(action){const ids=selectedMappings();if(!ids.length){toast('Select mapping checkboxes first');return;}
   snapshot('Bulk '+action);let changed=0;
   ids.forEach(i=>{const m=mappings[i];if(!m)return;
     if(action==='verify'&&m.value&&roster.some(r=>r.raw===m.value&&normOrg(r.org)===normOrg(mOrg(m)))){m.verified=true;m.validatedAt=nowISO();changed++;}
     if(action==='reject'){m.value='';m.org='';m.verified=false;m.validatedAt='';m.tier='lo';m.note='Rejected for review';changed++;}
     if(action==='exclude'){excludeName(m.src,'Other');mappings[i]=makeExclRow(m.src,m.count);changed++;}
-  });afterMappingChange();renderSkipList();toast(changed+' mappings updated');
+  });bulkSelection.clear();afterMappingChange();renderSkipList();toast(changed+' mappings updated');
 }
 const baseRenderRosterTable=renderRosterTable;
 renderRosterTable=function(){baseRenderRosterTable();const rows=normalizeRosterRows(val('rosterInput'));
@@ -1996,7 +2013,7 @@ function idbQueueSave(){if(!idbReady||!idb)return;
 }
 function updateStorageStatus(){const x=el('storageHealth');if(x)x.textContent=idbStatus+' | '+Math.round(JSON.stringify(captureData()).length*2/1024)+' KB estimated snapshot';}
 const v5DbSave=dbSave;
-dbSave=function(){const ok=v5DbSave();idbQueueSave();return ok;};
+dbSave=function(){let ok=false;try{ok=v5DbSave();}catch(e){console.warn(e);}idbQueueSave();return idbReady?true:ok;};
 const v5DbClear=dbClear;
 dbClear=function(){if(!confirm('Clear ALL saved data, including IndexedDB? This cannot be undone.'))return;
   // original confirmation is intentionally replaced to avoid double prompt
@@ -2039,27 +2056,34 @@ async function startV5(){
   }catch(e){console.warn('IndexedDB unavailable',e);idbStatus='localStorage fallback';if(!initialized)init();updateStorageStatus();}
   wireVirtualScroll();
 }
-/* Bounded DOM rendering. Scroll position determines the active slice; overscan reduces flicker. */
-const virtual={};const VISIBLE=90,ROW_HEIGHT=58;
-function vWindow(key,arr){const st=virtual[key]||(virtual[key]={start:0,count:0});
-  st.count=arr.length;const scroll=el('vscroll-'+key);
-  const max=Math.max(0,arr.length-VISIBLE),top=scroll?scroll.scrollTop:0;
-  st.start=Math.min(max,Math.max(0,Math.floor(top/ROW_HEIGHT)-12));
-  return arr.slice(st.start,st.start+VISIBLE);
-}
-function vPad(key,body,cols){const st=virtual[key];if(!st||!body)return;
-  const top=st.start*ROW_HEIGHT,bottom=Math.max(0,st.count-st.start-VISIBLE)*ROW_HEIGHT;
-  if(top){const tr=document.createElement('tr');tr.setAttribute('aria-hidden','true');tr.innerHTML='<td colspan="'+cols+'" style="height:'+top+'px;padding:0;border:0"></td>';body.prepend(tr);}
-  if(bottom){const tr=document.createElement('tr');tr.setAttribute('aria-hidden','true');tr.innerHTML='<td colspan="'+cols+'" style="height:'+bottom+'px;padding:0;border:0"></td>';body.append(tr);}
-}
-function wireVirtualScroll(){const config=[['map','mapBody',renderTable],['roster','rosterTableBody',renderRosterTable],['source','sourceTableBody',renderSourceTable],['saved','savedTableBody',renderSavedTable]];
-  config.forEach(([key,bodyId,fn])=>{const body=el(bodyId),sc=body&&body.closest('.tablewrap')?.querySelector('table')?.parentElement;
-    // map table is directly inside tablewrap, while other tables are inside a scrolling div
-    const host=body&&body.closest('.tablewrap');const target=key==='map'?host:body.closest('table').parentElement;
-    if(!target)return;target.id='vscroll-'+key;target.style.maxHeight='620px';target.style.overflowY='auto';
-    let pending=false;target.addEventListener('scroll',()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;fn();});},{passive:true});
-  });
-}
+  /* Stable bounded rendering: pagination avoids variable-height spacer overlap. */
+  const virtual={};const PAGE_SIZE=50;
+  function vWindow(key,arr){
+    const state=virtual[key]||(virtual[key]={page:0,lastLength:0});
+    const pages=Math.max(1,Math.ceil(arr.length/PAGE_SIZE));
+    state.page=Math.max(0,Math.min(state.page,pages-1));state.lastLength=arr.length;
+    return arr.slice(state.page*PAGE_SIZE,(state.page+1)*PAGE_SIZE);
+  }
+  function vPad(key,body,cols){
+    const state=virtual[key];if(!state||!body)return;
+    const table=body.closest('table');if(!table)return;
+    let pager=el('pager-'+key);
+    if(!pager){pager=document.createElement('div');pager.id='pager-'+key;pager.className='mapper-pager';
+      const wrap=table.closest('.tablewrap');if(wrap)wrap.insertAdjacentElement('afterend',pager);}
+    const pages=Math.max(1,Math.ceil(state.lastLength/PAGE_SIZE));
+    const start=state.lastLength?state.page*PAGE_SIZE+1:0;
+    const finish=Math.min(state.lastLength,(state.page+1)*PAGE_SIZE);
+    pager.innerHTML='<span>'+start+'–'+finish+' of '+state.lastLength+'</span>'+
+      '<button type="button" class="btn sm" data-move="-1" '+(state.page===0?'disabled':'')+'>Previous</button>'+
+      '<span>Page '+(state.page+1)+' / '+pages+'</span>'+
+      '<button type="button" class="btn sm" data-move="1" '+(state.page>=pages-1?'disabled':'')+'>Next</button>';
+    pager.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+      state.page=Math.max(0,Math.min(pages-1,state.page+Number(b.dataset.move)));
+      ({map:renderTable,roster:renderRosterTable,source:renderSourceTable,saved:renderSavedTable})[key]();
+      const scroll=table.parentElement;if(scroll&&scroll.scrollTo)scroll.scrollTo({top:0});
+    }));
+  }
+  function wireVirtualScroll(){/* Pages replace unstable scroll-position estimates. */}
 /* Normalize common Filipino compound surname spellings without changing displayed names. */
 const oldTokenize=tokenize;
 function canonicalName(n){return String(n||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
