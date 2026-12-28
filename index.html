@@ -173,6 +173,14 @@ tr.excl .srcname{color:var(--muted);font-weight:550}
 #mapBody td.manual-map-cell{min-width:215px;white-space:normal}
 #mapBody .manual-add-row{display:inline-flex;align-items:center;justify-content:center;margin:5px 0 0 0;padding:5px 9px;min-height:27px;background:#e5f3f0;color:#145c55;border:1px solid #a4d3ca;border-radius:6px;font-weight:650;font-size:11px;white-space:nowrap;cursor:pointer}
 #mapBody .manual-add-row:hover{background:#cde9e2}
+#mapBody .inline-roster-editor{margin-top:7px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;min-width:260px;box-shadow:0 3px 10px #0001}
+#mapBody .inline-roster-editor label{display:block;font-size:11px;font-weight:600;margin-bottom:5px}
+#mapBody .inline-roster-editor input{display:block;box-sizing:border-box;width:100%;padding:6px;border:1px solid #ccd6db;border-radius:5px;margin-top:3px}
+#mapBody .inline-results{max-height:140px;overflow:auto}
+#mapBody .inline-result{display:block;width:100%;text-align:left;background:#f5faf9;border:0;border-bottom:1px solid #e5eeeb;padding:6px;cursor:pointer;font-size:11px}
+#mapBody .inline-result:hover{background:#dff1ec}
+#mapBody .inline-error{color:#b91c1c;font-size:11px}
+#mapBody .inline-actions{display:flex;gap:5px;margin-top:7px}
 </style>
 </head>
 <body>
@@ -1952,6 +1960,42 @@ computeSuggestions=function(p){const key=p.raw+'|'+settings.smart+'|'+roster.map
 };
 const baseRunMapping=runMapping;
 runMapping=function(){matchCache.clear();bulkSelection.clear();if(virtual.map)virtual.map.page=0;baseRunMapping();};
+
+// Inline mapping editor: search the ENTIRE roster, not only algorithmic suggestions.
+function openInlineRoster(id,cell,button){
+  const prior=cell.querySelector('.inline-roster-editor');if(prior){prior.remove();return;}
+  const m=mappings[id];if(!m)return;
+  const panel=document.createElement('div');panel.className='inline-roster-editor';
+  panel.innerHTML='<label>Roster name<input class="inline-name" list="inlineRosterNames" placeholder="Search or enter name"></label><div class="inline-results"></div><label>Organization<input class="inline-org" list="inlineRosterOrgs" placeholder="Organization"></label><label>Team leader<input class="inline-tl" list="inlineRosterTLs" placeholder="Team leader"></label><div class="inline-error"></div><div class="inline-actions"><button type="button" class="btn sm inline-save">Save & map</button><button type="button" class="btn sm inline-cancel">Cancel</button></div>';
+  cell.appendChild(panel);
+  const name=panel.querySelector('.inline-name'),org=panel.querySelector('.inline-org'),tl=panel.querySelector('.inline-tl'),results=panel.querySelector('.inline-results'),error=panel.querySelector('.inline-error');
+  name.value=m.value||m.src;
+  const rows=normalizeRosterRows(val('rosterInput'));
+  function candidates(){const q=name.value.trim().toLocaleLowerCase();return rows.filter(r=>r.name.toLocaleLowerCase().includes(q)||r.name.toLocaleLowerCase().split(',').reverse().join(' ').trim().includes(q)).slice(0,30);}
+  function select(r){name.value=r.name;org.value=r.org;tl.value=r.tl;results.replaceChildren();}
+  function update(){results.replaceChildren();if(!name.value.trim())return;for(const r of candidates()){
+    const b=document.createElement('button');b.type='button';b.className='inline-result';b.textContent=r.name+' | '+r.org+' | '+r.tl;b.onclick=()=>select(r);results.appendChild(b);
+  }}
+  name.addEventListener('input',update);name.addEventListener('focus',update);
+  panel.querySelector('.inline-cancel').onclick=()=>panel.remove();
+  panel.querySelector('.inline-save').onclick=()=>{
+    const n=name.value.trim(),o=org.value.trim(),t=tl.value.trim();error.textContent='';
+    if(!n||!o||!t){error.textContent='Complete name, organization, and team leader.';return;}
+    if(/[\t\r\n|]/.test(n+o+t)){error.textContent='Invalid separator in entry.';return;}
+    const existing=rows.find(r=>rKey(r.name,r.org)===rKey(n,o));
+    if(existing){if(existing.tl!==t){error.textContent='This roster entry exists with a different team leader. Select it from results.';return;}}
+    else{
+      const same=rows.filter(r=>r.name.toLocaleLowerCase()===n.toLocaleLowerCase());
+      if(same.length&&!confirm('This name already exists in another organization. Add another entry?'))return;
+      snapshot('Add roster inline');rows.push({name:n,org:o,tl:t});writeRosterRows(rows);
+      const metaEntry=metaAdd('roster',rKey(n,o),nowISO());metaEntry.origin='Manually Added';buildRoster();matchCache.clear();refreshCounts();
+    }
+    m.value=n;m.org=o;m.savedTL='';m.verified=false;m.validatedAt='';m.tier='lo';m.note='Mapped inline; verify mapping';m.noteCls='warn';
+    afterMappingChange();renderSavedTable();dbSave();toast(existing?'Existing roster entry selected; verify mapping':'Roster entry added and mapped; verify mapping');
+  };
+  update();name.focus();name.select();
+}
+
 const baseRenderTable=renderTable;
 renderTable=function(){baseRenderTable();const rows=[...el('mapBody').querySelectorAll('tr')];
   rows.forEach(tr=>{const input=tr.querySelector('td:nth-child(4) input');if(!input)return;
@@ -1960,8 +2004,10 @@ renderTable=function(){baseRenderTable();const rows=[...el('mapBody').querySelec
     const m=mappings[id];
     const exists=m&&m.value&&roster.some(r=>r.raw===m.value&&normOrg(r.org)===normOrg(mOrg(m)));
     if(!exists){
-      const btn=document.createElement('button');btn.type='button';btn.className='btn sm manual-add-row';btn.textContent='+ Add manually';btn.title='Add this source agent to roster and map it';btn.setAttribute('aria-label','Add '+(m?.raw||'agent')+' manually to roster');btn.addEventListener('click',()=>showMissing(id));
-      const cell=input.closest('td');if(cell){cell.appendChild(btn);cell.classList.add('manual-map-cell');}
+      const cell=input.closest('td');if(!cell)return;
+      const btn=document.createElement('button');btn.type='button';btn.className='btn sm manual-add-row';btn.textContent='+ Add / Find roster';
+      btn.onclick=()=>openInlineRoster(id,cell,btn);
+      cell.appendChild(btn);cell.classList.add('manual-map-cell');
     }
   });
   if(reviewOnly)rows.forEach(tr=>{const inp=tr.querySelector('td:nth-child(4) input');if(!inp)return;
