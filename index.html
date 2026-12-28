@@ -168,6 +168,12 @@ tr.excl .srcname{color:var(--muted);font-weight:550}
   .mapper-pager button:disabled{opacity:.4}
   @media(max-width:720px){#page-map .tablewrap table{min-width:1100px}.mapper-pager{justify-content:center}}
 </style>
+<style>
+/* Make the missing-roster action visible within each Mapping row. */
+#mapBody td.manual-map-cell{min-width:215px;white-space:normal}
+#mapBody .manual-add-row{display:inline-flex;align-items:center;justify-content:center;margin:5px 0 0 0;padding:5px 9px;min-height:27px;background:#e5f3f0;color:#145c55;border:1px solid #a4d3ca;border-radius:6px;font-weight:650;font-size:11px;white-space:nowrap;cursor:pointer}
+#mapBody .manual-add-row:hover{background:#cde9e2}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -1951,7 +1957,12 @@ renderTable=function(){baseRenderTable();const rows=[...el('mapBody').querySelec
   rows.forEach(tr=>{const input=tr.querySelector('td:nth-child(4) input');if(!input)return;
     const match=input.getAttribute('onchange')||'',id=Number((match.match(/setValue\((\d+)/)||[])[1]);if(!Number.isInteger(id))return;
     const pick=document.createElement('input');pick.type='checkbox';pick.className='chk bulk-select';pick.title='Select for bulk action';pick.setAttribute('aria-label','Select mapping for bulk action');pick.checked=bulkSelection.has(id);pick.addEventListener('change',()=>{if(pick.checked)bulkSelection.add(id);else bulkSelection.delete(id);});tr.querySelector('td:first-child').appendChild(pick);
-    const btn=document.createElement('button');btn.type='button';btn.className='btn sm';btn.textContent='+';btn.title='Add missing agent to roster';btn.addEventListener('click',()=>showMissing(id));input.parentNode.appendChild(btn);
+    const m=mappings[id];
+    const exists=m&&m.value&&roster.some(r=>r.raw===m.value&&normOrg(r.org)===normOrg(mOrg(m)));
+    if(!exists){
+      const btn=document.createElement('button');btn.type='button';btn.className='btn sm manual-add-row';btn.textContent='+ Add manually';btn.title='Add this source agent to roster and map it';btn.setAttribute('aria-label','Add '+(m?.raw||'agent')+' manually to roster');btn.addEventListener('click',()=>showMissing(id));
+      const cell=input.closest('td');if(cell){cell.appendChild(btn);cell.classList.add('manual-map-cell');}
+    }
   });
   if(reviewOnly)rows.forEach(tr=>{const inp=tr.querySelector('td:nth-child(4) input');if(!inp)return;
     const id=Number(((inp.getAttribute('onchange')||'').match(/setValue\((\d+)/)||[])[1]);const m=mappings[id];
