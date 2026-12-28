@@ -171,7 +171,7 @@ tr.excl .srcname{color:var(--muted);font-weight:550}
 <style>
 /* Make the missing-roster action visible within each Mapping row. */
 #mapBody td.manual-map-cell{min-width:215px;white-space:normal}
-#mapBody .manual-add-row{display:inline-flex;align-items:center;justify-content:center;margin:5px 0 0 0;padding:5px 9px;min-height:27px;background:#e5f3f0;color:#145c55;border:1px solid #a4d3ca;border-radius:6px;font-weight:650;font-size:11px;white-space:nowrap;cursor:pointer}
+#mapBody .manual-add-row{display:inline-flex!important;align-items:center;justify-content:center;margin:7px 0 0 0;padding:7px 10px;min-height:27px;background:#e5f3f0;color:#145c55;border:1px solid #a4d3ca;border-radius:6px;font-weight:650;font-size:11px;white-space:nowrap;cursor:pointer}
 #mapBody .manual-add-row:hover{background:#cde9e2}
 #mapBody .inline-roster-editor{margin-top:7px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;min-width:260px;box-shadow:0 3px 10px #0001}
 #mapBody .inline-roster-editor label{display:block;font-size:11px;font-weight:600;margin-bottom:5px}
@@ -1608,7 +1608,7 @@ function renderTable(){
     const orgOpts=m.value?orgsFor(m.value):[];
     const multi=orgOpts.length>1;
     const input = m.tier==='lo'
-      ? '<datalist id="dl'+gi+'">'+m.suggestions.map(s=>'<option value="'+esc(s.raw)+'">'+Math.round(s.score*100)+'% match</option>').join('')+'</datalist>'
+      ? '<datalist id="dl'+gi+'">'+roster.map(r=>'<option value="'+esc(r.raw)+'">'+esc(r.org)+'</option>').join('')+'</datalist>'
         +'<input list="dl'+gi+'" value="'+esc(m.value)+'" class="'+(valid?'ok':(m.value?'bad':''))+'" placeholder="Pick a suggested name..." onchange="setValue('+gi+',this.value)">'
       : '<input list="rosterList" value="'+esc(m.value)+'" class="'+(valid?'ok':(m.value?'bad':''))+'" placeholder="Type or pick roster name..." onchange="setValue('+gi+',this.value)">';
     const orgCell = multi
@@ -1618,7 +1618,7 @@ function renderTable(){
       +'<td><input type="checkbox" class="chk" '+(m.verified?'checked':'')+' onchange="setVerified('+gi+',this.checked)"></td>'
       +'<td><div class="srcname">'+esc(m.src)+'<button class="iconbtn" type="button" title="Exclude from the count" style="'+btnCss+';color:var(--muted)" onclick="skipName('+gi+')">'+ICON_X+'</button></div>'+(m.note?'<div class="note '+m.noteCls+'">'+esc(m.note)+'</div>':'')+'</td>'
       +'<td><span class="cnt">'+m.count+'</span></td>'
-      +'<td><div class="combo">'+input+(dup?'<span class="badge dup" title="Used by more than one source">dup</span>':'')+'</div></td>'
+      +'<td class="manual-map-cell"><div class="combo">'+input+(dup?'<span class="badge dup" title="Used by more than one source">dup</span>':'')+'</div>'+'<button type="button" class="manual-add-row" onclick="openInlineRoster('+gi+',this.parentElement,this)">+ Add / Find roster</button></td>'
       +'<td>'+orgCell+(multi?'<span class="badge dup" title="Agent works in multiple organizations" style="margin-left:6px">'+orgOpts.length+' orgs</span>':'')+'</td>'
       +'<td>'+(sf?'<span class="orgtag" style="background:#eef2ff;color:#4338ca">'+esc(sf)+'</span>':(org?'<span class="org" style="color:var(--lo)">no match</span>':'<span class="org">—</span>'))+'</td>'
       +'<td>'+(tl?'<span class="org">'+esc(tl)+'</span>':'<span class="org">—</span>')+tlFlagIcon(m.value,org)+'</td>'
@@ -1967,7 +1967,7 @@ function openInlineRoster(id,cell,button){
   const m=mappings[id];if(!m)return;
   const panel=document.createElement('div');panel.className='inline-roster-editor';
   panel.innerHTML='<label>Roster name<input class="inline-name" list="inlineRosterNames" placeholder="Search or enter name"></label><div class="inline-results"></div><label>Organization<input class="inline-org" list="inlineRosterOrgs" placeholder="Organization"></label><label>Team leader<input class="inline-tl" list="inlineRosterTLs" placeholder="Team leader"></label><div class="inline-error"></div><div class="inline-actions"><button type="button" class="btn sm inline-save">Save & map</button><button type="button" class="btn sm inline-cancel">Cancel</button></div>';
-  cell.appendChild(panel);
+  cell.appendChild(panel);panel.scrollIntoView({block:'nearest',behavior:'smooth'});
   const name=panel.querySelector('.inline-name'),org=panel.querySelector('.inline-org'),tl=panel.querySelector('.inline-tl'),results=panel.querySelector('.inline-results'),error=panel.querySelector('.inline-error');
   name.value=m.value||m.src;
   const rows=normalizeRosterRows(val('rosterInput'));
@@ -2001,14 +2001,7 @@ renderTable=function(){baseRenderTable();const rows=[...el('mapBody').querySelec
   rows.forEach(tr=>{const input=tr.querySelector('td:nth-child(4) input');if(!input)return;
     const match=input.getAttribute('onchange')||'',id=Number((match.match(/setValue\((\d+)/)||[])[1]);if(!Number.isInteger(id))return;
     const pick=document.createElement('input');pick.type='checkbox';pick.className='chk bulk-select';pick.title='Select for bulk action';pick.setAttribute('aria-label','Select mapping for bulk action');pick.checked=bulkSelection.has(id);pick.addEventListener('change',()=>{if(pick.checked)bulkSelection.add(id);else bulkSelection.delete(id);});tr.querySelector('td:first-child').appendChild(pick);
-    const m=mappings[id];
-    const exists=m&&m.value&&roster.some(r=>r.raw===m.value&&normOrg(r.org)===normOrg(mOrg(m)));
-    if(!exists){
-      const cell=input.closest('td');if(!cell)return;
-      const btn=document.createElement('button');btn.type='button';btn.className='btn sm manual-add-row';btn.textContent='+ Add / Find roster';
-      btn.onclick=()=>openInlineRoster(id,cell,btn);
-      cell.appendChild(btn);cell.classList.add('manual-map-cell');
-    }
+
   });
   if(reviewOnly)rows.forEach(tr=>{const inp=tr.querySelector('td:nth-child(4) input');if(!inp)return;
     const id=Number(((inp.getAttribute('onchange')||'').match(/setValue\((\d+)/)||[])[1]);const m=mappings[id];
