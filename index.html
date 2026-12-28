@@ -1680,10 +1680,7 @@ const XL_HEAD=['AgentName','EID','Final EID','Agent Name (Roster)','Organization
 const XL_WIDTH=[28,12,12,28,40,14,26,24,18,34,8];
 function exportRows(){
   const now=nowISO();
-  // Export every row matching the active Mapping filters, across all pages.
-  // Review queue additionally hides already verified valid mappings.
-  const selected=visibleRows().filter(m=>!reviewOnly || !(m.verified && m.value && roster.some(r=>r.raw===m.value && normOrg(r.org)===normOrg(mOrg(m)))));
-  return selected.slice().sort((a,b)=>a.src.localeCompare(b.src)).map(m=>{
+  return visibleRows().filter(m=>!reviewOnly || !(m.verified&&m.value&&roster.some(r=>r.raw===m.value&&normOrg(r.org)===normOrg(mOrg(m))))).slice().sort((a,b)=>a.src.localeCompare(b.src)).map(m=>{
     if(m.tier==='excl') return [m.src,'','','','','','',EXCL_STATUS, m.excludedAt||now, m.note||'', m.count];
     const ok=isRosterName(m.value), org=ok?mOrg(m):'';
     return [m.src,'','', ok?m.value:'', org, ok?subFunctionOf(org):'', ok?mTL(m):'',
@@ -1695,9 +1692,8 @@ function colL(i){ let s=''; i++; while(i>0){ const r=(i-1)%26; s=String.fromChar
 function xlSerial(iso){ const d=new Date(iso); return (d.getTime()-d.getTimezoneOffset()*60000)/86400000+25569; }
 async function exportXLSX(){
   if(!mappings.length){ toast('Run Auto-map first'); return; }
-  if(!visibleRows().length){ toast('No rows match the current filters'); return; }
   if(typeof JSZip==='undefined'){ toast('Excel writer not loaded'); return; }
-  const rows=exportRows(); if(!rows.length){toast('No rows match the current review filters');return;} const nR=rows.length+1, lastCol=colL(XL_HEAD.length-1), ref='A1:'+lastCol+nR;
+  const rows=exportRows();if(!rows.length){toast('No rows match the current filters');return;}const nR=rows.length+1, lastCol=colL(XL_HEAD.length-1), ref='A1:'+lastCol+nR;
   const cell=(c,r,v,ci)=>{
     const a=colL(c)+r;
     if(r>1 && ci===8 && v) return '<c r="'+a+'" s="1"><v>'+xlSerial(v)+'</v></c>';
@@ -1941,9 +1937,9 @@ const baseAcceptAll=acceptAll;
 acceptAll=function(t){snapshot('Bulk accept');const affected=mappings.filter(m=>m.tier===t);baseAcceptAll(t);affected.forEach(m=>{m.verified=false;m.validatedAt='';});afterMappingChange();toast('Suggestions selected; please verify them');};
 const baseSaveMappingsNow=saveMappingsNow;
 saveMappingsNow=function(){const valid=mappings.filter(m=>m.verified&&m.value&&roster.some(r=>r.raw===m.value&&normOrg(r.org)===normOrg(mOrg(m))));
-  if(!valid.length){toast('Verify valid mappings before saving');return;}
+  if(!valid.length){toast('Verify mappings using the checkbox before saving');return;}
   snapshot('Save confirmed mappings');
-  const all=mappings;mappings=valid;try{baseSaveMappingsNow();}finally{mappings=all;renderTable();renderStats();dbSave();}
+  const all=mappings;mappings=valid;try{baseSaveMappingsNow();}finally{mappings=all;reconcileSavedOnLoad();renderTable();renderStats();dbSave();}
 };
 const baseDbExportBackup=dbExportBackup;
 dbExportBackup=function(){dbSave();baseDbExportBackup();};
@@ -2084,6 +2080,19 @@ dbClear=function(){if(!confirm('Clear ALL saved data, including IndexedDB? This 
   if(idbReady){idbWriteQueue=idbWriteQueue.catch(()=>{}).then(()=>idbRemove()).catch(console.error);}
   dbStatus(null);toast('Offline database cleared');
 };
+
+function reconcileSavedOnLoad(){
+  if(!mappings.length||!savedMappings.length)return;
+  const bySource=new Map(savedMappings.map(s=>[sKey(s.src),s]));
+  for(const m of mappings){
+    const saved=bySource.get(sKey(m.src));if(!saved||m.tier==='excl')continue;
+    const valid=roster.find(r=>r.raw===saved.value&&normOrg(r.org)===normOrg(saved.org||pickDefaultOrg(saved.value)));
+    if(!valid)continue;
+    m.value=valid.raw;m.org=valid.org;m.savedTL=valid.tl;m.saved=true;m.verified=true;m.score=1;m.tier='saved';
+    m.validatedAt=(metaGet('saved',sKey(m.src))||{}).m||nowISO();m.note='From saved mappings';m.noteCls='smart';
+  }
+}
+
 function hydrateData(d){
   el('rosterInput').value=d.roster||'';el('sourceInput').value=d.source||'';el('orgMapInput').value=d.orgMap||'';
   Object.assign(settings,d.settings||{});quickLinks=Array.isArray(d.quickLinks)?d.quickLinks:[];
@@ -2092,6 +2101,7 @@ function hydrateData(d){
   if(typeof d.mergeMode==='boolean')el('mergeMode').checked=d.mergeMode;
   refreshCounts();refreshOrgMapCounts();buildRoster();
   mappings=[];unpackMappings(d.mappings||[]);
+    reconcileSavedOnLoad();
   if(d.ui&&d.ui.filter)filter=d.ui.filter;
   el('hiRange').value=Math.round(settings.hi*100);el('hiVal').textContent=el('hiRange').value+'%';
   el('medRange').value=Math.round(settings.med*100);el('medVal').textContent=el('medRange').value+'%';
@@ -2112,7 +2122,7 @@ async function startV5(){
   let initialized=false;try{
     idb=await idbOpen();const stored=await idbRead();idbReady=false;
     init();initialized=true;
-    if(stored)hydrateData(stored);
+    if(stored){const localRaw=localStorage.getItem(DB_KEY);let local=null;try{local=localRaw?JSON.parse(localRaw):null;}catch(e){}const newest=local&&Date.parse(local.savedAt||0)>Date.parse(stored.savedAt||0)?local:stored;hydrateData(newest);}
     idbReady=true;idbStatus=stored?'IndexedDB loaded':'IndexedDB active; existing data migrated';idbQueueSave();
   }catch(e){console.warn('IndexedDB unavailable',e);idbStatus='localStorage fallback';if(!initialized)init();updateStorageStatus();}
   wireVirtualScroll();
